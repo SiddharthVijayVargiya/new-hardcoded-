@@ -1,0 +1,76 @@
+{
+  "name": "Get Clients By Status",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clients-by-status",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "clients-by-status"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, name, mobile, email, pan_number, sip_status, sip_amount, gst_status, itr_status\nFROM clients\nWHERE (owner_id = {{ $json.tenant_id }} OR {{ $json.tenant_id }} = 1)\n  AND (\n    (LOWER('{{ $json.status_type }}') = 'sip' AND sip_status = '{{ $json.status_value }}')\n    OR (LOWER('{{ $json.status_type }}') = 'gst' AND gst_status = '{{ $json.status_value }}')\n    OR (LOWER('{{ $json.status_type }}') = 'itr' AND itr_status = '{{ $json.status_value }}')\n  )\nORDER BY name\nLIMIT 100",
+        "options": {}
+      },
+      "id": "postgres-query",
+      "name": "PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [500, 300],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [750, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

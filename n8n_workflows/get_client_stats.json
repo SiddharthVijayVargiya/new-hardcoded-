@@ -1,0 +1,76 @@
+{
+  "name": "Get Client Stats",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "client-stats",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "client-stats"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  COUNT(*) as total_clients,\n  COUNT(CASE WHEN sip_status = 'active' THEN 1 END) as active_sip_clients,\n  COUNT(CASE WHEN sip_status = 'inactive' THEN 1 END) as inactive_sip_clients,\n  COALESCE(SUM(sip_amount), 0) as total_sip_amount,\n  COUNT(CASE WHEN gst_status = 'registered' THEN 1 END) as gst_registered,\n  COUNT(CASE WHEN itr_status = 'filed' THEN 1 END) as itr_filed,\n  COUNT(CASE WHEN itr_status = 'pending' THEN 1 END) as itr_pending\nFROM clients\nWHERE (owner_id = {{ $json.tenant_id }} OR {{ $json.tenant_id }} = 1)",
+        "options": {}
+      },
+      "id": "postgres-query",
+      "name": "PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [500, 300],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [750, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
